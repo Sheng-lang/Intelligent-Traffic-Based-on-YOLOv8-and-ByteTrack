@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时监控 - 智能交通分析平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0d1117;
+            color: #fff;
+        }
+        
+        .navbar {
+            background: rgba(13, 17, 23, 0.95) !important;
+            border-bottom: 1px solid #30363d;
+        }
+        
+        .navbar-brand {
+            font-weight: bold;
+            color: #00d4ff !important;
+        }
+        
+        .main-container {
+            display: flex;
+            height: calc(100vh - 56px);
+        }
+        
+        .sidebar {
+            width: 300px;
+            background: #161b22;
+            border-right: 1px solid #30363d;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .content-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow: hidden;
+        }
+        
+        .video-container {
+            flex: 1;
+            background: #000;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .video-container img {
+            max-width: 100%;
+            max-height: 100%;
+        }
+        
+        .stats-panel {
+            background: #161b22;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            background: #21262d;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+        
+        .stat-label {
+            color: #8b949e;
+            font-size: 0.9rem;
+        }
+        
+        .control-panel {
+            background: #161b22;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .btn-custom {
+            background: #238636;
+            border: none;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 6px;
+        }
+        
+        .btn-custom:hover {
+            background: #2ea043;
+        }
+        
+        .btn-danger-custom {
+            background: #da3633;
+            border: none;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 6px;
+        }
+        
+        .event-item {
+            background: #21262d;
+            border-left: 3px solid #00d4ff;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 0 6px 6px 0;
+        }
+        
+        .event-item.warning {
+            border-left-color: #f0883e;
+        }
+        
+        .event-item.danger {
+            border-left-color: #f85149;
+        }
+        
+        .upload-area {
+            border: 2px dashed #30363d;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .upload-area:hover {
+            border-color: #00d4ff;
+            background: rgba(0, 212, 255, 0.1);
+        }
+        
+        .congestion-indicator {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+        
+        .congestion-free { background: #238636; }
+        .congestion-slow { background: #f0883e; }
+        .congestion-crowded { background: #f85149; }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-road"></i> 智能交通分析平台
+            </a>
+            <div class="d-flex">
+                <span class="navbar-text me-3" id="systemStatus">
+                    <span class="badge bg-success">系统运行中</span>
+                </span>
+                {% if current_user.is_authenticated %}
+                <span class="navbar-text me-2">
+                    <i class="fas fa-user"></i> {{ current_user.username }}
+                </span>
+                {% if current_user.is_admin() %}
+                <a href="/admin" class="btn btn-sm btn-danger me-2">
+                    <i class="fas fa-shield-alt"></i> 管理
+                </a>
+                {% endif %}
+                <a href="/logout" class="btn btn-sm btn-outline-light">
+                    <i class="fas fa-sign-out-alt"></i> 退出
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+    
+    <div class="main-container">
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <h5 class="mb-3"><i class="fas fa-video"></i> 视频源</h5>
+            
+            <!-- 上传视频 -->
+            <div class="upload-area mb-3" id="uploadArea">
+                <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
+                <p>点击或拖拽上传视频</p>
+                <input type="file" id="videoInput" accept="video/*" style="display: none;">
+            </div>
+
+            <!-- 上传图片 -->
+            <div class="upload-area mb-3" id="imageUploadArea" style="border-color: #238636;">
+                <i class="fas fa-image fa-2x mb-2" style="color: #238636;"></i>
+                <p>点击或拖拽上传图片检测</p>
+                <input type="file" id="imageInput" accept="image/*" style="display: none;">
+            </div>
+
+            <!-- 检测结果显示 -->
+            <div id="detectionResult" class="mb-3" style="display: none;">
+                <h6><i class="fas fa-list"></i> 检测结果</h6>
+                <div id="detectionInfo" class="small text-light"></div>
+                <img id="resultImage" class="img-fluid rounded mt-2" style="max-height: 200px;">
+            </div>
+            
+            <!-- 视频源列表 -->
+            <div class="mb-3">
+                <select class="form-select" id="videoSource">
+                    <option value="">选择视频源...</option>
+                    <option value="0">摄像头</option>
+                </select>
+            </div>
+            
+            <!-- 控制按钮 -->
+            <div class="d-grid gap-2 mb-3">
+                <button class="btn btn-custom" id="startBtn">
+                    <i class="fas fa-play"></i> 开始分析
+                </button>
+                <button class="btn btn-danger-custom" id="stopBtn" disabled>
+                    <i class="fas fa-stop"></i> 停止分析
+                </button>
+                <button class="btn btn-outline-secondary" id="resetBtn">
+                    <i class="fas fa-redo"></i> 重置
+                </button>
+            </div>
+            
+            <!-- 实时统计 -->
+            <h5 class="mb-3"><i class="fas fa-chart-line"></i> 实时统计</h5>
+            <div class="stat-card">
+                <div class="stat-value" id="vehicleCount">0</div>
+                <div class="stat-label">车辆数量</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="avgSpeed">0</div>
+                <div class="stat-label">平均速度 (m/s)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="flowRate">0</div>
+                <div class="stat-label">流量 (辆/分钟)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="congestionLevel">-</div>
+                <div class="stat-label">拥堵等级</div>
+            </div>
+        </div>
+        
+        <!-- 主内容区 -->
+        <div class="content-area">
+            <!-- 视频显示区 -->
+            <div class="video-container">
+                <video id="uploadedVideo" controls style="display: none; max-width: 100%; max-height: 100%;"></video>
+                <img src="" id="videoFrame" alt="Video Stream" style="display: none;">
+                <div id="placeholder" style="text-align: center; color: #8b949e;">
+                    <i class="fas fa-video-slash fa-4x mb-3"></i>
+                    <p>等待视频输入...</p>
+                </div>
+            </div>
+            
+            <!-- 态势面板 -->
+            <div class="stats-panel">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-value" id="totalTracks">0</div>
+                            <div class="stat-label">总轨迹数</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-value" id="activeTracks">0</div>
+                            <div class="stat-label">活跃目标</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-value" id="currentFps">0</div>
+                            <div class="stat-label">处理帧率 (FPS)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-value" id="frameCount">0</div>
+                            <div class="stat-label">已处理帧数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 事件通知 -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="width: 350px; z-index: 9999;">
+        <div id="eventToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <i class="fas fa-bell me-2"></i>
+                <strong class="me-auto">事件告警</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="eventMessage">
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.0/socket.io.min.js"></script>
+    <script>
+        // 初始化Socket.IO
+        const socket = io();
+        
+        // DOM元素
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const videoInput = document.getElementById('videoInput');
+        const uploadArea = document.getElementById('uploadArea');
+        const videoSource = document.getElementById('videoSource');
+        const videoFrame = document.getElementById('videoFrame');
+        const uploadedVideo = document.getElementById('uploadedVideo');
+        const placeholder = document.getElementById('placeholder');
+        
+        let isProcessing = false;
+        let currentVideoPath = '';
+        
+        // 上传视频
+        uploadArea.addEventListener('click', () => videoInput.click());
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#00d4ff';
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.style.borderColor = '#30363d';
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#30363d';
+            const file = e.dataTransfer.files[0];
+            if (file) handleVideoUpload(file);
+        });
+        
+        videoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleVideoUpload(file);
+        });
+
+        // 图片上传处理
+        const imageInput = document.getElementById('imageInput');
+        const imageUploadArea = document.getElementById('imageUploadArea');
+
+        imageUploadArea.addEventListener('click', () => imageInput.click());
+        imageUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            imageUploadArea.style.borderColor = '#00ff88';
+        });
+        imageUploadArea.addEventListener('dragleave', () => {
+            imageUploadArea.style.borderColor = '#238636';
+        });
+        imageUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            imageUploadArea.style.borderColor = '#238636';
+            const file = e.dataTransfer.files[0];
+            if (file) handleImageUpload(file);
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleImageUpload(file);
+        });
+
+        function handleImageUpload(file) {
+            const formData = new FormData();
+            formData.append('image', file);
+
+            imageUploadArea.innerHTML = '<i class="fas fa-spinner fa-spin"></i><p>检测中...</p>';
+
+            fetch('/api/detect_image_upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // 显示结果
+                    const resultDiv = document.getElementById('detectionResult');
+                    const infoDiv = document.getElementById('detectionInfo');
+                    const imgDiv = document.getElementById('resultImage');
+
+                    let infoText = `检测到 ${data.detection_count} 个目标: `;
+                    for (const [cls, count] of Object.entries(data.class_counts)) {
+                        infoText += `${cls}: ${count}, `;
+                    }
+                    infoText = infoText.slice(0, -2);
+
+                    infoDiv.textContent = infoText;
+                    imgDiv.src = 'data:image/jpeg;base64,' + data.output_image;
+                    resultDiv.style.display = 'block';
+
+                    imageUploadArea.innerHTML = '<i class="fas fa-check-circle" style="color: #238636;"></i><p>检测完成</p>';
+                } else {
+                    alert('检测失败: ' + data.error);
+                    imageUploadArea.innerHTML = '<i class="fas fa-image fa-2x mb-2" style="color: #238636;"></i><p>点击或拖拽上传图片检测</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('上传失败: ' + error);
+                imageUploadArea.innerHTML = '<i class="fas fa-image fa-2x mb-2" style="color: #238636;"></i><p>点击或拖拽上传图片检测</p>';
+            });
+        }
+        
+        function handleVideoUpload(file) {
+            const formData = new FormData();
+            formData.append('video', file);
+
+            uploadArea.innerHTML = '<i class="fas fa-spinner fa-spin"></i><p>上传中...</p>';
+
+            fetch('/api/upload_video', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentVideoPath = data.filepath;
+                    uploadArea.innerHTML = `<i class="fas fa-check-circle text-success"></i><p>${data.filename}</p><p class="small text-muted">已上传，可先预览；点击“开始分析”开始识别</p>`;
+
+                    // 显示上传的视频预览（原视频，不是算法输出）
+                    placeholder.style.display = 'none';
+                    videoFrame.style.display = 'none';
+                    videoFrame.src = '';
+                    uploadedVideo.style.display = 'block';
+                    uploadedVideo.src = data.url || '';
+                    uploadedVideo.load();
+                } else {
+                    alert('上传失败: ' + data.error);
+                    uploadArea.innerHTML = '<i class="fas fa-cloud-upload-alt fa-2x mb-2"></i><p>点击或拖拽上传视频</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('上传失败: ' + error);
+                uploadArea.innerHTML = '<i class="fas fa-cloud-upload-alt fa-2x mb-2"></i><p>点击或拖拽上传视频</p>';
+            });
+        }
+        
+        // 开始分析
+        startBtn.addEventListener('click', () => {
+            if (!currentVideoPath && !videoSource.value) {
+                alert('请先选择视频源或上传视频');
+                return;
+            }
+            
+            const source = currentVideoPath || videoSource.value;
+            const type = currentVideoPath ? 'file' : (videoSource.value === '0' ? 'camera' : 'file');
+            
+            fetch('/api/start_processing', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({source, type})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    isProcessing = true;
+                    startBtn.disabled = true;
+                    stopBtn.disabled = false;
+                    placeholder.style.display = 'none';
+                    uploadedVideo.pause();
+                    uploadedVideo.style.display = 'none';
+                    videoFrame.style.display = 'block';
+                    videoFrame.src = '/api/video_stream?t=' + new Date().getTime();
+                } else {
+                    alert(data.error);
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        });
+        
+        // 停止分析
+        stopBtn.addEventListener('click', () => {
+            fetch('/api/stop_processing', {method: 'POST'})
+            .then(response => response.json())
+            .then(data => {
+                isProcessing = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+            })
+            .catch(error => console.error('Error:', error));
+        });
+        
+        // 重置
+        resetBtn.addEventListener('click', () => {
+            fetch('/api/reset', {method: 'POST'})
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        });
+        
+        // Socket.IO事件处理
+        socket.on('connect', () => {
+            console.log('Socket.IO connected');
+        });
+
+        // 禁用WebSocket推送，避免与HTTP轮询重复更新
+        // socket.on('traffic_situation', (data) => {
+        //     updateSituationStats(data);
+        // });
+
+        // 定期调用接口获取实时统计数据
+        function fetchRealtimeStats() {
+            fetch('/api/realtime_stats')
+                .then(response => response.json())
+                .then(data => {
+                    updateSituationStats(data);
+                    // 更新态势面板
+                    document.getElementById('totalTracks').textContent = data.total_vehicles || 0;
+                    document.getElementById('activeTracks').textContent = data.vehicle_count || 0;
+                    document.getElementById('currentFps').textContent = data.fps ? data.fps.toFixed(1) : 0;
+                })
+                .catch(error => console.error('Error fetching stats:', error));
+        }
+
+        // 平均速度平滑显示
+        let displayedAvgSpeed = 0;
+        const speedSmoothingFactor = 0.1;
+
+        function updateSituationStats(data) {
+            document.getElementById('vehicleCount').textContent = data.vehicle_count || 0;
+
+            // 平滑处理平均速度
+            const targetSpeed = data.avg_speed || 0;
+            displayedAvgSpeed = speedSmoothingFactor * targetSpeed + (1 - speedSmoothingFactor) * displayedAvgSpeed;
+            document.getElementById('avgSpeed').textContent = displayedAvgSpeed.toFixed(1);
+
+            document.getElementById('flowRate').textContent = data.flow_rate || 0;
+
+            const level = data.congestion_level || '-';
+            const levelEl = document.getElementById('congestionLevel');
+            levelEl.textContent = level;
+            levelEl.className = 'stat-value';
+
+            if (level === '畅通') levelEl.classList.add('congestion-free');
+            else if (level === '缓行') levelEl.classList.add('congestion-slow');
+            else if (level === '拥堵' || level === '严重拥堵') levelEl.classList.add('congestion-crowded');
+        }
+
+        // 启动定时获取（每秒一次，确保数据更新）
+        setInterval(fetchRealtimeStats, 1000);
+        
+        socket.on('traffic_event', (data) => {
+            showEventNotification(data);
+        });
+        
+        function showEventNotification(event) {
+            const toast = document.getElementById('eventToast');
+            const message = document.getElementById('eventMessage');
+            
+            const eventNames = {
+                'parking_violation': '违章停车',
+                'reverse_driving': '逆行',
+                'congestion': '拥堵',
+                'abnormal_speed': '异常速度',
+                'sudden_stop': '急刹车'
+            };
+            
+            message.innerHTML = `
+                <strong>${eventNames[event.event_type] || event.event_type}</strong><br>
+                ${event.description}<br>
+                <small class="text-muted">位置: (${event.location[0].toFixed(0)}, ${event.location[1].toFixed(0)})</small>
+            `;
+            
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+        }
+        
+        // 定期更新系统状态（保留备用）
+        function updateStatus() {
+            fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('totalTracks').textContent = data.total_tracks || 0;
+                    document.getElementById('activeTracks').textContent = data.active_tracks || 0;
+                    document.getElementById('currentFps').textContent = data.fps ? data.fps.toFixed(1) : 0;
+                    document.getElementById('frameCount').textContent = data.frame_count || 0;
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // setInterval(updateStatus, 1000);
+    </script>
+</body>
+</html>

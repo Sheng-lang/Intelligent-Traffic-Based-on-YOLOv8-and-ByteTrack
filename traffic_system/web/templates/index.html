@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能交通分析平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* ========== 全局变量 & 基础 ========== */
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --primary-light: #60a5fa;
+            --secondary: #6366f1;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --bg-body: #f0f4f8;
+            --bg-card: #ffffff;
+            --bg-sidebar: #f8fafc;
+            --border: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.04);
+            --shadow-lg: 0 10px 30px rgba(0,0,0,0.08), 0 4px 8px rgba(0,0,0,0.04);
+            --radius: 14px;
+            --radius-sm: 10px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-body);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        /* ========== 导航栏 ========== */
+        .navbar {
+            background: var(--bg-card) !important;
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px !important;
+            box-shadow: var(--shadow-sm);
+            position: sticky; top: 0; z-index: 1030;
+        }
+        .navbar-brand {
+            font-weight: 750;
+            font-size: 1.35rem;
+            letter-spacing: -0.03em;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .navbar-brand .brand-icon {
+            width: 38px; height: 38px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 11px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 18px; color: white;
+            box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+        }
+        .navbar-text { color: var(--text-secondary) !important; font-size: 0.88rem; }
+
+        /* ========== 标签页导航 ========== */
+        .nav-tabs {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 0 20px;
+            gap: 4px;
+        }
+        .nav-tabs .nav-link {
+            color: var(--text-secondary) !important;
+            border: none;
+            padding: 16px 22px;
+            font-weight: 500;
+            font-size: 0.92rem;
+            border-radius: 0;
+            position: relative;
+            transition: all 0.25s;
+        }
+        .nav-tabs .nav-link:hover {
+            color: var(--primary) !important;
+            background: rgba(59,130,246,0.05);
+        }
+        .nav-tabs .nav-link.active {
+            color: var(--primary) !important;
+            background: transparent !important;
+            font-weight: 600;
+        }
+        .nav-tabs .nav-link.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px; left: 20px; right: 20px;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 3px 3px 0 0;
+        }
+
+        /* ========== 主内容区 ========== */
+        .main-content {
+            min-height: calc(100vh - 120px);
+            padding: 24px;
+        }
+        .page-section { display: none; animation: fadeIn 0.35s ease-out; }
+        .page-section.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ========== 视频容器（中间大屏） ========== */
+        .video-container {
+            background: #000;
+            border-radius: var(--radius);
+            position: relative;
+            overflow: hidden;
+            min-height: 650px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-lg);
+        }
+        .video-container img,
+        .video-container video {
+            max-width: 100%;
+            max-height: 100%;
+            width: 100%;
+            height: auto;
+            object-fit: contain;
+        }
+        #videoFrame { image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; }
+
+        /* 占位符 */
+        .placeholder-area {
+            text-align: center;
+            color: var(--text-muted);
+        }
+        .placeholder-area i { font-size: 64px; margin-bottom: 16px; opacity: 0.4; }
+
+        /* ========== 左侧边栏 ========== */
+        .sidebar {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 24px;
+            box-shadow: var(--shadow-sm);
+            height: 100%;
+        }
+        .sidebar h6 {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .sidebar h6 i { color: var(--primary); }
+
+        /* 上传区域 */
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius-sm);
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            margin-bottom: 16px;
+            background: var(--bg-sidebar);
+        }
+        .upload-area:hover {
+            border-color: var(--primary-light);
+            background: rgba(59,130,246,0.04);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+        }
+        .upload-area i { font-size: 32px; margin-bottom: 8px; color: var(--text-muted); transition: color 0.2s; }
+        .upload-area:hover i { color: var(--primary); }
+        .upload-area p { color: var(--text-secondary); font-size: 0.88rem; margin: 0; }
+
+        /* 检测结果文字 */
+        #detectionResult {
+            background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(16,185,129,0.04));
+            border: 1px solid rgba(16,185,129,0.2);
+            border-radius: var(--radius-sm);
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        #detectionInfo { color: var(--text-primary); font-size: 0.9rem; line-height: 1.6; }
+
+        /* ========== 统计卡片 ========== */
+        .stat-card {
+            background: var(--bg-card);
+            border-radius: var(--radius-sm);
+            padding: 18px 20px;
+            text-align: center;
+            margin-bottom: 12px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            transition: all 0.25s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+        }
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 500;
+            margin-top: 4px;
+        }
+
+        /* 拥堵等级标签 */
+        .congestion-indicator {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .congestion-free { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .congestion-slow { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+        .congestion-crowded { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+        /* ========== 按钮 ========== */
+        .btn-custom {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            color: #fff;
+            padding: 11px 22px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            box-shadow: 0 3px 10px rgba(59,130,246,0.28);
+            transition: all 0.25s;
+        }
+        .btn-custom:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(59,130,246,0.38);
+            background: linear-gradient(135deg, var(--primary-dark), #5855eb);
+            color: #fff;
+        }
+        .btn-danger-custom {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            border: none;
+            color: #fff;
+            padding: 11px 22px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            box-shadow: 0 3px 10px rgba(239,68,68,0.28);
+            transition: all 0.25s;
+        }
+        .btn-danger-custom:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(239,68,68,0.38);
+            color: #fff;
+        }
+        .btn-outline-secondary {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 11px 22px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.25s;
+        }
+        .btn-outline-secondary:hover {
+            border-color: var(--text-muted);
+            color: var(--text-primary);
+            background: var(--bg-sidebar);
+        }
+
+        /* 下拉框 */
+        .form-select {
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 36px 10px 14px;
+            font-size: 0.88rem;
+            background-color: var(--bg-sidebar);
+            color: var(--text-primary);
+            transition: all 0.2s;
+        }
+        .form-select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(59,130,246,0.12);
+        }
+
+        /* ========== 统计页面图表容器 ========== */
+        .chart-container {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        .chart-container h6 {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .chart-container h6 i { color: var(--primary); }
+
+        /* ========== 事件表格 ========== */
+        .events-table {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        .events-table table { margin-bottom: 0; color: var(--text-primary); }
+        .events-table th {
+            background: #f1f5f9;
+            border-color: var(--border);
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            padding: 14px 16px;
+        }
+        .events-table td {
+            border-color: var(--border);
+            padding: 12px 16px;
+            font-size: 0.9rem;
+            vertical-align: middle;
+        }
+        .events-table tbody tr {
+            transition: background 0.15s;
+        }
+        .events-table tbody tr:hover { background: var(--bg-sidebar); }
+
+        /* 事件行颜色 */
+        .events-table tr.event-warning td:first-child {
+            border-left: 3px solid var(--warning);
+        }
+        .events-table tr.event-danger td:first-child {
+            border-left: 3px solid var(--danger);
+        }
+
+        /* ========== 设置页面 ========== */
+        .settings-section {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        .settings-section h6 {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--text-primary);
+            margin-bottom: 18px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .settings-section h6 i { color: var(--primary); }
+        .form-label { font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
+        .form-range { accent-color: var(--primary); }
+
+        /* ========== 管理面板 ========== */
+        .admin-card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        .admin-card h5 {
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .admin-card table { color: var(--text-primary); }
+        .admin-card th {
+            background: #f1f5f9;
+            color: var(--text-secondary);
+            font-weight: 600;
+            border-color: var(--border);
+            font-size: 0.85rem;
+        }
+        .admin-card td { border-color: var(--border); vertical-align: middle; }
+
+        /* ========== 用户头像 ========== */
+        .user-avatar {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700;
+            color: white;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+
+        /* ========== Toast通知 ========== */
+        .toast {
+            background: var(--bg-card);
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border);
+        }
+        .toast-header {
+            background: var(--bg-sidebar);
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+        }
+
+        /* ========== 全屏图片模式 ========== */
+        #mainResultImage.fullscreen-img {
+            max-height: 95vh !important;
+            max-width: 95vw !important;
+            width: auto !important;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 9999;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            cursor: zoom-out;
+            border-radius: 8px;
+        }
+
+        /* ========== Badge优化 ========== */
+        .badge.bg-success { background: var(--success) !important; }
+        .badge.bg-primary { background: var(--primary) !important; }
+        .badge.bg-danger { background: var(--danger) !important; }
+
+        /* ========== 页面标题区域 ========== */
+        .page-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px;
+        }
+        .page-header h5 {
+            font-weight: 750;
+            font-size: 1.2rem;
+            color: var(--text-primary);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .page-header h5 i { color: var(--primary); }
+
+        /* ========== 底部态势面板卡片 ========== */
+        .metric-card {
+            background: var(--bg-card);
+            border-radius: var(--radius-sm);
+            padding: 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            text-align: center;
+            transition: transform 0.2s;
+        }
+        .metric-card:hover { transform: translateY(-2px); }
+        .metric-card .stat-val {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1.2;
+        }
+        .metric-card .stat-lbl {
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 500;
+            margin-top: 4px;
+        }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 992px) {
+            .main-content { padding: 16px; }
+            .video-container { min-height: 450px; }
+            .stat-value { font-size: 1.5rem; }
+            .sidebar { margin-bottom: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <span class="brand-icon"><i class="fas fa-road"></i></span>
+                智能交通分析平台
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <span class="navbar-text d-none d-md-inline-block">
+                    <span class="badge bg-success px-3 py-1 rounded-pill" style="font-size: 0.78rem;">
+                        <i class="fas fa-circle fa-xs me-1"></i>系统运行中
+                    </span>
+                </span>
+                {% if current_user.is_authenticated %}
+                <div class="d-flex align-items-center gap-2">
+                    <div class="user-avatar">{{ current_user.username[0].upper() }}</div>
+                    <span class="d-none d-lg-inline fw-semibold" style="color:var(--text-primary);font-size:0.9rem;">{{ current_user.username }}</span>
+                    <a href="/logout" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size:0.82rem;">
+                        <i class="fas fa-sign-out-alt me-1"></i>退出
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <!-- 标签页导航 -->
+    <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="monitor-tab" data-bs-toggle="tab" data-bs-target="#monitor" type="button">
+                <i class="fas fa-video me-1"></i> 实时监控
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="statistics-tab" data-bs-toggle="tab" data-bs-target="#statistics" type="button">
+                <i class="fas fa-chart-bar me-1"></i> 数据统计
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="events-tab" data-bs-toggle="tab" data-bs-target="#events" type="button">
+                <i class="fas fa-exclamation-triangle me-1"></i> 事件告警
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button">
+                <i class="fas fa-cog me-1"></i> 系统设置
+            </button>
+        </li>
+        {% if current_user.is_authenticated and current_user.is_admin() %}
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="admin-tab" data-bs-toggle="tab" data-bs-target="#admin" type="button" style="color:#ef4444!important;">
+                <i class="fas fa-shield-alt me-1"></i> 管理面板
+            </button>
+        </li>
+        {% endif %}
+    </ul>
+
+    <!-- 主内容区 -->
+    <div class="tab-content main-content" id="mainTabsContent">
+        <!-- ====== 实时监控页面 ====== -->
+        <div class="tab-pane fade show active" id="monitor" role="tabpanel">
+            <div class="row g-4">
+                <!-- 左侧边栏 -->
+                <div class="col-lg-3 col-md-4">
+                    <div class="sidebar">
+                        <h6><i class="fas fa-cloud-upload-alt"></i> 数据源</h6>
+
+                        <!-- 上传视频 -->
+                        <div class="upload-area" id="uploadArea" onclick="document.getElementById('videoInput').click()">
+                            <i class="fas fa-film"></i>
+                            <p>点击或拖拽上传视频</p>
+                            <input type="file" id="videoInput" accept="video/*" style="display:none;">
+                        </div>
+
+                        <!-- 上传图片 -->
+                        <div class="upload-area" id="imageUploadArea" style="border-color:#a7f3d0;" onclick="document.getElementById('imageInput').click()">
+                            <i style="color:var(--success);">
+                                <i class="fas fa-image"></i>
+                            </i>
+                            <p style="color:var(--success);">点击上传图片检测</p>
+                            <input type="file" id="imageInput" accept="image/*" style="display:none;">
+                        </div>
+
+                        <!-- 检测结果文字信息 -->
+                        <div id="detectionResult" class="mb-3" style="display:none;">
+                            <h6 style="margin-bottom:8px;"><i class="fas fa-check-circle" style="color:var(--success);"></i> 检测结果</h6>
+                            <div id="detectionInfo"></div>
+                        </div>
+
+                        <!-- 视频源选择 -->
+                        <div class="mb-3 mt-2">
+                            <select class="form-select form-select-sm" id="videoSource">
+                                <option value="">选择视频源...</option>
+                                <option value="0">摄像头</option>
+                            </select>
+                        </div>
+
+                        <!-- 控制按钮 -->
+                        <div class="d-grid gap-2 mb-4">
+                            <button class="btn btn-custom btn-sm" id="startBtn">
+                                <i class="fas fa-play me-1"></i> 开始分析
+                            </button>
+                            <button class="btn btn-danger-custom btn-sm" id="stopBtn" disabled>
+                                <i class="fas fa-stop me-1"></i> 停止分析
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm" id="resetBtn">
+                                <i class="fas fa-redo me-1"></i> 重置
+                            </button>
+                        </div>
+
+                        <!-- 实时统计 -->
+                        <h6><i class="fas fa-chart-line"></i> 实时数据</h6>
+                        <div class="stat-card">
+                            <div class="stat-value" id="vehicleCount">0</div>
+                            <div class="stat-label">车辆数量</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="avgSpeed">0</div>
+                            <div class="stat-label">平均速度 (m/s)</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="flowRate">0</div>
+                            <div class="stat-label">流量 (辆/分钟)</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="congestionLevel">-</div>
+                            <div class="stat-label">拥堵等级</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧大屏区 -->
+                <div class="col-lg-9 col-md-8">
+                    <div class="video-container" style="min-height:650px;">
+                        <video id="uploadedVideo" controls style="display:none;max-width:100%;max-height:100%;width:100%;object-fit:contain;"></video>
+                        <img src="" id="videoFrame" alt="Video Stream" style="display:none;">
+                        <img id="mainResultImage" class="img-fluid" style="display:none;width:100%;height:auto;max-height:100%;object-fit:contain;cursor:pointer;" onclick="this.classList.toggle('fullscreen-img');" title="点击放大/还原">
+                        <div id="placeholder" class="placeholder-area">
+                            <i class="fas fa-video-slash"></i>
+                            <p style="font-size:1.1rem;font-weight:500;color:var(--text-muted);margin-top:12px;">等待视频 / 图片输入...</p>
+                            <small style="opacity:0.6;">上传视频或图片开始智能分析</small>
+                        </div>
+                    </div>
+
+                    <!-- 态势面板 -->
+                    <div class="row g-3 mt-3">
+                        <div class="col-6 col-md-3">
+                            <div class="metric-card">
+                                <div class="stat-val" id="totalTracks" style="color:var(--primary);">0</div>
+                                <div class="stat-lbl"><i class="fas fa-route me-1"></i>总轨迹数</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="metric-card">
+                                <div class="stat-val" id="activeTracks" style="color:var(--success);">0</div>
+                                <div class="stat-lbl"><i class="fas fa-crosshairs me-1"></i>活跃目标</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="metric-card">
+                                <div class="stat-val" id="currentFps" style="color:var(--secondary);">0</div>
+                                <div class="stat-lbl"><i class="fas fa-tachometer-alt me-1"></i>处理帧率</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="metric-card">
+                                <div class="stat-val" id="frameCount" style="color:var(--warning);">0</div>
+                                <div class="stat-lbl"><i class="fas fa-film me-1"></i>已处理帧</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== 数据统计页面 ====== -->
+        <div class="tab-pane fade" id="statistics" role="tabpanel">
+            <div class="page-header">
+                <h5><i class="fas fa-chart-bar"></i> 数据统计分析</h5>
+            </div>
+            <div class="row">
+                <div class="col-md-3 col-6">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statTotalVehicles">0</div>
+                        <div class="stat-label">累计车辆</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statEnterCount">0</div>
+                        <div class="stat-label">入场车辆</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statTotalEvents">0</div>
+                        <div class="stat-label">事件总数</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statAvgSpeed">0</div>
+                        <div class="stat-label">平均速度</div>
+                    </div>
+                </div>
+            </div>
+            <div class="row g-4 mt-2">
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <h6><i class="fas fa-chart-line"></i> 车流量趋势</h6>
+                        <div id="flowChart" style="height:280px;"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <h6><i class="fas fa-car"></i> 车型分布</h6>
+                        <div id="vehicleTypeChart" style="height:280px;"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <h6><i class="fas fa-tachometer-alt"></i> 速度趋势</h6>
+                        <div id="speedChart" style="height:280px;"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <h6><i class="fas fa-exclamation-circle"></i> 事件类型分布</h6>
+                        <div id="eventTypeChart" style="height:280px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== 事件告警页面 ====== -->
+        <div class="tab-pane fade" id="events" role="tabpanel">
+            <div class="page-header">
+                <h5><i class="fas fa-exclamation-triangle"></i> 事件列表</h5>
+                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="loadEvents()" style="font-size:0.85rem;">
+                    <i class="fas fa-redo me-1"></i> 刷新
+                </button>
+            </div>
+            <div class="events-table">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>类型</th>
+                            <th>描述</th>
+                            <th>位置</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="eventsTableBody">
+                        <tr>
+                            <td colspan="5" class="text-center py-4" style="color:var(--text-muted);">
+                                <i class="fas fa-inbox fa-2x mb-2 d-block"></i>暂无事件数据
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ====== 系统设置页面 ====== -->
+        <div class="tab-pane fade" id="settings" role="tabpanel">
+            <div class="page-header">
+                <h5><i class="fas fa-cog"></i> 系统设置</h5>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="settings-section">
+                        <h6><i class="fas fa-eye"></i> 检测器参数</h6>
+                        <div class="mb-4">
+                            <label class="form-label">置信度阈值: <strong id="confidenceValue" style="color:var(--primary);">0.15</strong></label>
+                            <input type="range" class="form-range w-100" id="confidenceSlider" min="0" max="100" value="15">
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label">IOU阈值: <strong id="iouValue" style="color:var(--primary);">0.45</strong></label>
+                            <input type="range" class="form-range w-100" id="iouSlider" min="0" max="100" value="45">
+                        </div>
+                        <button class="btn btn-custom btn-sm" onclick="saveDetectorSettings()">
+                            <i class="fas fa-save me-1"></i>保存设置
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="settings-section">
+                        <h6><i class="fas fa-database"></i> 数据库状态</h6>
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="fas fa-check-circle text-success fs-5"></i>
+                            <span class="fw-semibold">MySQL 已连接</span>
+                        </div>
+                        <p class="small" style="color:var(--text-secondary)">数据库用于存储历史数据和事件记录</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== 管理面板页面 ====== -->
+        <div class="tab-pane fade" id="admin" role="tabpanel">
+            <div class="page-header">
+                <h5><i class="fas fa-users"></i> 用户管理</h5>
+            </div>
+            <div class="admin-card">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>用户名</th>
+                                <th>角色</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody">
+                            <tr>
+                                <td colspan="4" class="text-center py-4" style="color:var(--text-muted);">
+                                    加载中...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 事件通知Toast -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999;width:380px;">
+        <div id="eventToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <i class="fas fa-bell text-warning me-2"></i>
+                <strong class="me-auto">事件告警</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="eventMessage"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script>
+        // ==================== 公共变量 ====================
+        const socket = io();
+        let isProcessing = false;
+        let currentVideoPath = '';
+        let streamRetryCount = 0;
+        const MAX_STREAM_RETRIES = 5;
+
+        // ==================== 视频流自动重连 ====================
+        function startVideoStream() {
+            const videoFrame = document.getElementById('videoFrame');
+            streamRetryCount = 0;
+            videoFrame.src = '/api/video_stream?t=' + new Date().getTime();
+            videoFrame.onerror = function() {
+                if (isProcessing && streamRetryCount < MAX_STREAM_RETRIES) {
+                    streamRetryCount++;
+                    console.log(`Stream disconnected, retrying (${streamRetryCount}/${MAX_STREAM_RETRIES})...`);
+                    setTimeout(() => {
+                        videoFrame.src = '/api/video_stream?t=' + new Date().getTime();
+                    }, 1000 * streamRetryCount);
+                }
+            };
+            videoFrame.onload = function() { streamRetryCount = 0; };
+        }
+
+        // ==================== 视频分析功能 ====================
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const videoInput = document.getElementById('videoInput');
+        const uploadArea = document.getElementById('uploadArea');
+        const videoSource = document.getElementById('videoSource');
+        const videoFrame = document.getElementById('videoFrame');
+        const uploadedVideo = document.getElementById('uploadedVideo');
+        const placeholder = document.getElementById('placeholder');
+
+        // 上传视频
+        uploadArea.addEventListener('click', () => videoInput.click());
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#60a5fa';
+        });
+        uploadArea.addEventListener('dragleave', () => { uploadArea.style.borderColor = ''; });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault(); uploadArea.style.borderColor = '';
+            if (e.dataTransfer.files[0]) handleVideoUpload(e.dataTransfer.files[0]);
+        });
+        videoInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) handleVideoUpload(e.target.files[0]);
+        });
+
+        // 图片上传
+        const imageInput = document.getElementById('imageInput');
+        const imageUploadArea = document.getElementById('imageUploadArea');
+        imageUploadArea.addEventListener('click', () => imageInput.click());
+        imageUploadArea.addEventListener('dragover', (e) => { e.preventDefault(); imageUploadArea.style.borderColor = '#34d399'; });
+        imageUploadArea.addEventListener('dragleave', () => { imageUploadArea.style.borderColor = '#a7f3d0'; });
+        imageUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault(); imageUploadArea.style.borderColor = '#a7f3d0';
+            if (e.dataTransfer.files[0]) handleImageUpload(e.dataTransfer.files[0]);
+        });
+        imageInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) handleImageUpload(e.target.files[0]);
+        });
+
+        function handleImageUpload(file) {
+            const formData = new FormData();
+            formData.append('image', file);
+
+            imageUploadArea.innerHTML = '<i class="fas fa-spinner fa-spin" style="color:var(--primary);font-size:32px;margin-bottom:8px;display:block;"></i><p style="color:var(--primary);">AI检测中...</p>';
+
+            fetch('/api/detect_image_upload', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    const resultDiv = document.getElementById('detectionResult');
+                    const infoDiv = document.getElementById('detectionInfo');
+
+                    let infoText = `检测到 <strong>${data.detection_count}</strong> 个目标: `;
+                    for (const [cls, count] of Object.entries(data.class_counts)) infoText += `${cls}: ${count}, `;
+                    infoDiv.innerHTML = infoText.slice(0, -2);
+                    resultDiv.style.display = 'block';
+
+                    placeholder.style.display = 'none';
+                    uploadedVideo.style.display = 'none';
+                    videoFrame.style.display = 'none';
+                    const mainImg = document.getElementById('mainResultImage');
+                    mainImg.src = 'data:image/jpeg;base64,' + data.output_image;
+                    mainImg.style.display = 'block';
+
+                    imageUploadArea.innerHTML = '<i class="fas fa-check-circle" style="color:var(--success);font-size:32px;margin-bottom:8px;display:block;"></i><p style="color:var(--success);">检测完成</p>';
+                } else {
+                    alert('检测失败: ' + data.error);
+                    resetImageUpload();
+                }
+            })
+            .catch(err => { alert('上传失败: ' + err); resetImageUpload(); });
+        }
+
+        function resetImageUpload() {
+            imageUploadArea.innerHTML = '<i style="color:var(--success);"><i class="fas fa-image" style="font-size:32px;margin-bottom:8px;"></i></i><p style="color:var(--success);">点击上传图片检测</p>';
+        }
+
+        function handleVideoUpload(file) {
+            const formData = new FormData();
+            formData.append('video', file);
+            uploadArea.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:32px;margin-bottom:8px;display:block;"></i><p>上传中...</p>';
+
+            fetch('/api/upload_video', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    currentVideoPath = data.filepath;
+                    uploadArea.innerHTML = `<i class="fas fa-check-circle" style="color:var(--success);font-size:28px;display:block;"></i><p style="font-size:0.85rem;">${data.filename}</p>`;
+                    placeholder.style.display = 'none'; videoFrame.style.display = 'none'; videoFrame.src = '';
+                    document.getElementById('mainResultImage').style.display = 'none';
+                    uploadedVideo.style.display = 'block'; uploadedVideo.src = data.url || ''; uploadedVideo.load();
+                } else {
+                    alert('上传失败: ' + data.error);
+                    uploadArea.innerHTML = '<i class="fas fa-film" style="font-size:32px;margin-bottom:8px;display:block;"></i><p>点击或拖拽上传视频</p>';
+                }
+            })
+            .catch(err => { alert('上传失败: ' + err); });
+        }
+
+        // 开始分析
+        startBtn.addEventListener('click', () => {
+            if (!currentVideoPath && !videoSource.value) { alert('请先选择视频源或上传视频'); return; }
+            const source = currentVideoPath || videoSource.value;
+            const type = currentVideoPath ? 'file' : (videoSource.value === '0' ? 'camera' : 'file');
+            fetch('/api/start_processing', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({source, type})
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    isProcessing = true; startBtn.disabled = true; stopBtn.disabled = false;
+                    placeholder.style.display = 'none';
+                    document.getElementById('mainResultImage').style.display = 'none';
+                    uploadedVideo.pause(); uploadedVideo.style.display = 'none';
+                    videoFrame.style.display = 'block'; startVideoStream();
+                } else { alert(data.error); }
+            }).catch(console.error);
+        });
+
+        // 停止分析
+        stopBtn.addEventListener('click', () => {
+            fetch('/api/stop_processing', {method:'POST'}).then(r=>r.json()).then(d=>{
+                isProcessing=false; startBtn.disabled=false; stopBtn.disabled=true;
+            }).catch(console.error);
+        });
+
+        // 重置
+        resetBtn.addEventListener('click', () => {
+            fetch('/api/reset',{method:'POST'}).then(r=>r.json()).then(d=>{
+                if(d.success) location.reload();
+            }).catch(console.error);
+        });
+
+        // Socket.IO连接
+        socket.on('connect', () => console.log('Socket.IO connected'));
+
+        // 定时获取实时统计数据
+        function fetchRealtimeStats() {
+            fetch('/api/realtime_stats')
+            .then(r=>r.json()).then(data => {
+                updateSituationStats(data);
+                document.getElementById('totalTracks').textContent = data.total_vehicles || 0;
+                document.getElementById('activeTracks').textContent = data.vehicle_count || 0;
+                document.getElementById('currentFps').textContent = data.fps ? data.fps.toFixed(1) : 0;
+                document.getElementById('statTotalVehicles').textContent = data.total_vehicles || 0;
+                document.getElementById('statEnterCount').textContent = data.enter_count || 0;
+                document.getElementById('statTotalEvents').textContent = data.total_events || 0;
+                document.getElementById('statAvgSpeed').textContent = data.avg_speed || 0;
+            }).catch(console.error);
+        }
+
+        let displayedAvgSpeed = 0;
+        function updateSituationStats(data) {
+            document.getElementById('vehicleCount').textContent = data.vehicle_count || 0;
+            const targetSpeed = data.avg_speed || 0;
+            displayedAvgSpeed = 0.1 * targetSpeed + 0.9 * displayedAvgSpeed;
+            document.getElementById('avgSpeed').textContent = displayedAvgSpeed.toFixed(1);
+            document.getElementById('flowRate').textContent = data.flow_rate || 0;
+            const level = data.congestion_level || '-';
+            const el = document.getElementById('congestionLevel');
+            el.textContent = level;
+            el.className = 'stat-value congestion-indicator ';
+            if(level==='畅通') el.classList.add('congestion-free');
+            else if(level==='缓行') el.classList.add('congestion-slow');
+            else if(level==='拥堵'||level==='严重拥堵') el.classList.add('congestion-crowded');
+        }
+
+        setInterval(fetchRealtimeStats, 1000);
+
+        // 事件通知
+        socket.on('traffic_event', (data) => {
+            showEventNotification(data);
+            if(document.getElementById('events-tab').classList.contains('active')) loadEvents();
+        });
+
+        function showEventNotification(event) {
+            const names={'parking_violation':'违章停车','reverse_driving':'逆行','congestion':'拥堵','abnormal_speed':'异常速度','sudden_stop':'急刹车'};
+            document.getElementById('eventMessage').innerHTML =
+                `<strong>${names[event.event_type]||event.event_type}</strong><br>${event.description||''}<br>`+
+                `<small style="color:var(--text-muted);">位置:(${event.location[0]?.toFixed(0)},${event.location[1]?.toFixed(0)})</small>`;
+            new bootstrap.Toast(document.getElementById('eventToast')).show();
+        }
+
+        // ==================== 事件列表 ====================
+        function loadEvents() {
+            fetch('/api/events').then(r=>r.json()).then(data=>{
+                const tb=document.getElementById('eventsTableBody');
+                if(data.events?.length){
+                    const names={'parking_violation':'违章停车','reverse_driving':'逆行','congestion':'拥堵','abnormal_speed':'异常速度','sudden_stop':'急刹车'};
+                    tb.innerHTML=data.events.map(ev=>{
+                        const cls=ev.event_type==='congestion'?'event-warning':ev.event_type==='parking_violation'?'event-danger':'';
+                        return `<tr class="${cls}">
+                            <td>${new Date(ev.timestamp).toLocaleString()}</td>
+                            <td><span class="badge bg-${ev.event_type==='congestion'?'warning':'primary'}">${names[ev.event_type]||ev.event_type}</span></td>
+                            <td>${ev.description||'-'}</td>
+                            <td><code>(${ev.location[0]?.toFixed(0)},${ev.location[1]?.toFixed(0)})</code></td>
+                            <td><span class="badge bg-success rounded-pill">活跃</span></td>
+                        </tr>`;
+                    }).join('');
+                }else{
+                    tb.innerHTML='<tr><td colspan="5" class="text-center py-4" style="color:var(--text-muted);"><i class="fas fa-inbox fa-2x mb-2 d-block"></i>暂无事件数据</td></tr>';
+                }
+            }).catch(console.error);
+        }
+
+        // ==================== 设置功能 ====================
+        document.getElementById('confidenceSlider').addEventListener('input',function(){
+            document.getElementById('confidenceValue').textContent=(this.value/100).toFixed(2);
+        });
+        document.getElementById('iouSlider').addEventListener('input',function(){
+            document.getElementById('iouValue').textContent=(this.value/100).toFixed(2);
+        });
+        function saveDetectorSettings(){
+            const conf=parseFloat(document.getElementById('confidenceValue').textContent);
+            const iou=parseFloat(document.getElementById('iouValue').textContent);
+            fetch('/api/detector/config',{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({confidence:conf,iou:iou})
+            }).then(r=>r.json()).then(d=>{if(d.success)alert('设置已保存');}).catch(console.error);
+        }
+
+        // ==================== 管理功能 ====================
+        function loadUsers(){
+            fetch('/api/admin/users').then(r=>r.json()).then(data=>{
+                const tb=document.getElementById('usersTableBody');
+                if(data.users?.length){
+                    tb.innerHTML=data.users.map(u=>`
+                        <tr>
+                            <td><code>${u.id}</code></td>
+                            <td><strong>${u.username}</strong></td>
+                            <td><span class="badge ${u.role==='admin'?'bg-danger':'bg-primary'}">${u.role}</span></td>
+                            <td>${u.id!==1?`<button class="btn btn-sm btn-outline-danger rounded-pill px-2" onclick="deleteUser(${u.id})"><i class="fas fa-trash"></i></button>`:'<span class="text-muted small">系统用户</span>'}</td>
+                        </tr>`).join('');
+                }else{tb.innerHTML='<tr><td colspan="4" class="text-center py-4" style="color:var(--text-muted);">暂无用户</td></tr>';}
+            }).catch(console.error);
+        }
+        function deleteUser(id){if(confirm('确定删除该用户？'))fetch('/api/admin/delete_user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:id})}).then(r=>r.json()).then(d=>{if(d.success)loadUsers();else alert(d.error)}).catch(console.error);}
+
+        // ==================== 页面切换处理 ====================
+        document.getElementById('events-tab').addEventListener('shown.bs.tab',()=>loadEvents());
+        document.getElementById('statistics-tab').addEventListener('shown.bs.tab',()=>loadChartData());
+        document.getElementById('admin-tab').addEventListener('shown.bs.tab',()=>loadUsers());
+
+        // ==================== 图表功能 ====================
+        let chartsInitialized=false;
+        function loadChartData(){
+            fetch('/api/chart_data').then(r=>r.json()).then(data=>{
+                console.log('[Chart] 收到图表数据:', data); // DEBUG
+                renderFlowChart(data.flow_trend);
+                renderVehicleTypeChart(data.vehicle_types);
+                renderSpeedChart(data.speed_trend);
+                renderEventTypeChart(data.event_types);
+                chartsInitialized=true;
+            }).catch(err=>{console.error('[Chart] 加载失败:', err)});
+        }
+
+        // 页面加载时自动加载图表（不依赖tab切换事件）
+        setTimeout(()=>{loadChartData();},500);
+
+        function renderFlowChart(data){
+            console.log('[Chart] 车流趋势数据:', data);
+            const el=document.getElementById('flowChart');
+            if(!data||!data.length){el.innerHTML='<div class="text-center py-5" style="color:var(--text-muted);"><i class="fas fa-chart-line fa-2x mb-2 d-block"></i>暂无数据，请先运行视频分析</div>';return;}
+            const trace={x:data.map(d=>new Date(d.timestamp).toLocaleTimeString()),y:data.map(d=>d.flow_rate||0),type:'scatter',mode:'lines+markers',line:{color:'#3b82f6',width:2},marker:{size:4,color:'#3b82f6'},fill:'tozeroy',fillcolor:'rgba(59,130,246,0.08)'};
+            const layout={paper_bgcolor:'transparent',plot_bgcolor:'#f8fafc',font:{color:'#64748b'},margin:{t:16,r:16,b:40,l:50},xaxis:{gridcolor:'#e2e8f0',linecolor:'#e2e8f0',title:{text:'时间',font:{size:11}}},yaxis:{gridcolor:'#e2e8f0',linecolor:'#e2e8f0',title:{text:'流量 (辆/分钟)',font:{size:12}}}};
+            Plotly.newPlot('flowChart',[trace],layout,{responsive:true,displayModeBar:false});
+        }
+        function renderVehicleTypeChart(data){
+            console.log('[Chart] 车型分布数据:', data);
+            const el=document.getElementById('vehicleTypeChart');
+            if(!data||!Object.keys(data).length){el.innerHTML='<div class="text-center py-5" style="color:var(--text-muted);">暂无数据</div>';return;}
+            const labels=Object.keys(data),values=Object.values(data);
+            const trace={labels,values,type:'pie',hole:0.45,marker:{colors:['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4']},textinfo:'label+percent',textposition:'outside',textfont:{size:11}};
+            const layout={paper_bgcolor:'transparent',font:{color:'#64748b'},margin:{t:16,r:16,b:20,l:16},showlegend:true,legend:{orientation:'h',y:-0.08,xanchor:'center'}};
+            Plotly.newPlot('vehicleTypeChart',[trace],layout,{responsive:true,displayModeBar:false});
+        }
+        function renderSpeedChart(data){
+            console.log('[Chart] 速度趋势数据:', data);
+            const el=document.getElementById('speedChart');
+            if(!data||!data.length){el.innerHTML='<div class="text-center py-5" style="color:var(--text-muted);">暂无数据</div>';return;}
+            const xData=data.map(d=>new Date(d.timestamp).toLocaleTimeString()),yData=data.map(d=>d.avg_speed||0);
+            const trace={x:xData,y:yData,type:'scatter',mode:'lines+markers',line:{color:'#10b981',width:2},marker:{size:4},fill:'tozeroy',fillcolor:'rgba(16,185,129,0.08)'};
+            const layout={paper_bgcolor:'transparent',plot_bgcolor:'#f8fafc',font:{color:'#64748b'},margin:{t:16,r:16,b:40,l:50},xaxis:{gridcolor:'#e2e8f0',linecolor:'#e2e8f0',title:{text:'时间',font:{size:11}}},yaxis:{gridcolor:'#e2e8f0',linecolor:'#e2e8f0',title:{text:'速度 (m/s)',font:{size:12}}}};
+            Plotly.newPlot('speedChart',[trace],layout,{responsive:true,displayModeBar:false});
+        }
+        function renderEventTypeChart(data){
+            console.log('[Chart] 事件类型数据:', data);
+            const el=document.getElementById('eventTypeChart');
+            if(!data||!Object.keys(data).length){el.innerHTML='<div class="text-center py-5" style="color:var(--text-muted);">暂无事件</div>';return;}
+            const labels=Object.keys(data),values=Object.values(data);
+            const trace={x:labels,y:values,type:'bar',marker:{color:['#ef4444','#f59e0b','#fb923c','#8b5cf6','#f97316','#06b6d4','#ec4899','#14b8a6']},text:values.map(v=>String(v)),textposition:'outside',textfont:{size:11,color:'#64748b'}};
+            const layout={paper_bgcolor:'transparent',plot_bgcolor:'#f8fafc',font:{color:'#64748b'},margin:{t:16,r:16,b:70,l:50},xaxis:{gridcolor:'#e2e8f0',linecolor:'#e2e8f0',tickangle:-30},yaxis:{gridcolor:'#e2e8f0',linecolor:'#e2e8f0',title:{text:'事件数量',font:{size:12}}}};
+            Plotly.newPlot('eventTypeChart',[trace],layout,{responsive:true,displayModeBar:false});
+        }
+
+        // 初始化
+        fetchRealtimeStats();
+    </script>
+</body>
+</html>

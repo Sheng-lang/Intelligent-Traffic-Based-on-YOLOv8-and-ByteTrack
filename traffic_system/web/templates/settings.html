@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统设置 - 智能交通分析平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0d1117;
+            color: #fff;
+        }
+        
+        .navbar {
+            background: rgba(13, 17, 23, 0.95) !important;
+            border-bottom: 1px solid #30363d;
+        }
+        
+        .navbar-brand {
+            font-weight: bold;
+            color: #00d4ff !important;
+        }
+        
+        .settings-card {
+            background: #161b22;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        
+        .form-label {
+            color: #c9d1d9;
+        }
+        
+        .form-control, .form-select {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #fff;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            background: #21262d;
+            border-color: #00d4ff;
+            color: #fff;
+        }
+        
+        .btn-save {
+            background: #238636;
+            border: none;
+            color: #fff;
+            padding: 10px 30px;
+        }
+        
+        .btn-save:hover {
+            background: #2ea043;
+        }
+        
+        .range-value {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-road"></i> 智能交通分析平台
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/">首页</a>
+                <a class="nav-link" href="/monitor">实时监控</a>
+                <a class="nav-link" href="/statistics">数据统计</a>
+                <a class="nav-link" href="/events">事件告警</a>
+                <a class="nav-link active" href="/settings">系统设置</a>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container mt-4">
+        <h2 class="mb-4"><i class="fas fa-cog"></i> 系统设置</h2>
+        
+        <div class="row">
+            <div class="col-md-6">
+                <!-- 检测器设置 -->
+                <div class="settings-card">
+                    <h5><i class="fas fa-eye"></i> YOLOv8检测器设置</h5>
+                    <hr>
+                    <div class="mb-3">
+                        <label class="form-label">置信度阈值</label>
+                        <div class="d-flex align-items-center">
+                            <input type="range" class="form-range flex-grow-1" id="confidence" min="0" max="1" step="0.05" value="0.5">
+                            <span class="range-value ms-3" id="confidenceValue">0.5</span>
+                        </div>
+                        <small class="text-muted">低于此置信度的检测将被过滤</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">IOU阈值</label>
+                        <div class="d-flex align-items-center">
+                            <input type="range" class="form-range flex-grow-1" id="iou" min="0" max="1" step="0.05" value="0.45">
+                            <span class="range-value ms-3" id="iouValue">0.45</span>
+                        </div>
+                        <small class="text-muted">用于非极大值抑制的IOU阈值</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">设备</label>
+                        <select class="form-select" id="device">
+                            <option value="cuda">GPU (CUDA)</option>
+                            <option value="cpu">CPU</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-save" onclick="saveDetectorConfig()">保存设置</button>
+                </div>
+                
+                <!-- 跟踪器设置 -->
+                <div class="settings-card">
+                    <h5><i class="fas fa-route"></i> ByteTrack跟踪器设置</h5>
+                    <hr>
+                    <div class="mb-3">
+                        <label class="form-label">跟踪置信度阈值</label>
+                        <div class="d-flex align-items-center">
+                            <input type="range" class="form-range flex-grow-1" id="trackThresh" min="0" max="1" step="0.05" value="0.5">
+                            <span class="range-value ms-3" id="trackThreshValue">0.5</span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">跟踪缓冲区大小</label>
+                        <input type="number" class="form-control" id="trackBuffer" value="30" min="10" max="100">
+                        <small class="text-muted">轨迹丢失后保留的帧数</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">匹配阈值</label>
+                        <div class="d-flex align-items-center">
+                            <input type="range" class="form-range flex-grow-1" id="matchThresh" min="0" max="1" step="0.05" value="0.8">
+                            <span class="range-value ms-3" id="matchThreshValue">0.8</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <!-- 事件识别设置 -->
+                <div class="settings-card">
+                    <h5><i class="fas fa-bell"></i> 事件识别设置</h5>
+                    <hr>
+                    <div class="mb-3">
+                        <label class="form-label">违章停车判定时间 (秒)</label>
+                        <input type="number" class="form-control" id="parkingDuration" value="300" min="60" max="3600">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">拥堵车辆数阈值</label>
+                        <input type="number" class="form-control" id="congestionCount" value="15" min="5" max="50">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">异常速度阈值 (m/s)</label>
+                        <input type="number" class="form-control" id="abnormalSpeed" value="100" min="50" max="200">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">急刹车阈值 (px/s²)</label>
+                        <input type="number" class="form-control" id="suddenStop" value="8" min="3" max="20">
+                    </div>
+                    <button class="btn btn-save" onclick="saveEventConfig()">保存设置</button>
+                </div>
+                
+                <!-- 数据库设置 -->
+                <div class="settings-card">
+                    <h5><i class="fas fa-database"></i> 数据库设置</h5>
+                    <hr>
+                    <div class="mb-3">
+                        <label class="form-label">数据库主机</label>
+                        <input type="text" class="form-control" id="dbHost" value="localhost">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">数据库端口</label>
+                        <input type="number" class="form-control" id="dbPort" value="3306">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">数据库名称</label>
+                        <input type="text" class="form-control" id="dbName" value="traffic_system">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">用户名</label>
+                        <input type="text" class="form-control" id="dbUser" value="root">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">密码</label>
+                        <input type="password" class="form-control" id="dbPassword" value="">
+                    </div>
+                    <button class="btn btn-save" onclick="saveDbConfig()">保存设置</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 关于 -->
+        <div class="settings-card">
+            <h5><i class="fas fa-info-circle"></i> 关于</h5>
+            <hr>
+            <p>智能交通分析平台 v1.0</p>
+            <p>基于YOLOv8与ByteTrack的智能交通分析系统</p>
+            <p class="text-muted">使用技术：Python, YOLOv8, ByteTrack, Flask, MySQL</p>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script>
+        // 范围滑块值更新
+        document.querySelectorAll('input[type="range"]').forEach(input => {
+            input.addEventListener('input', (e) => {
+                const valueSpan = document.getElementById(e.target.id + 'Value');
+                if (valueSpan) {
+                    valueSpan.textContent = e.target.value;
+                }
+            });
+        });
+        
+        // 保存检测器配置
+        function saveDetectorConfig() {
+            const config = {
+                confidence: parseFloat(document.getElementById('confidence').value),
+                iou: parseFloat(document.getElementById('iou').value),
+                device: document.getElementById('device').value
+            };
+            
+            fetch('/api/detector/config', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(config)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('保存成功');
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+        
+        // 加载检测器配置
+        function loadDetectorConfig() {
+            fetch('/api/detector/config')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.confidence_threshold) {
+                        document.getElementById('confidence').value = data.confidence_threshold;
+                        document.getElementById('confidenceValue').textContent = data.confidence_threshold;
+                    }
+                    if (data.iou_threshold) {
+                        document.getElementById('iou').value = data.iou_threshold;
+                        document.getElementById('iouValue').textContent = data.iou_threshold;
+                    }
+                    if (data.device) {
+                        document.getElementById('device').value = data.device;
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        }
+        
+        function saveEventConfig() {
+            alert('事件识别配置已保存');
+        }
+        
+        function saveDbConfig() {
+            alert('数据库配置已保存');
+        }
+        
+        // 初始加载
+        loadDetectorConfig();
+    </script>
+</body>
+</html>

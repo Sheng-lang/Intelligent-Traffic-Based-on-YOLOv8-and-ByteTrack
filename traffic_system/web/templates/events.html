@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>事件告警 - 智能交通分析平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0d1117;
+            color: #fff;
+        }
+        
+        .navbar {
+            background: rgba(13, 17, 23, 0.95) !important;
+            border-bottom: 1px solid #30363d;
+        }
+        
+        .navbar-brand {
+            font-weight: bold;
+            color: #00d4ff !important;
+        }
+        
+        .event-card {
+            background: #161b22;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #00d4ff;
+        }
+        
+        .event-card.warning {
+            border-left-color: #f0883e;
+        }
+        
+        .event-card.danger {
+            border-left-color: #f85149;
+        }
+        
+        .event-card.critical {
+            border-left-color: #8b0000;
+        }
+        
+        .filter-btn {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            padding: 8px 15px;
+            border-radius: 6px;
+            margin-right: 10px;
+            cursor: pointer;
+        }
+        
+        .filter-btn.active {
+            background: #00d4ff;
+            color: #000;
+            border-color: #00d4ff;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-road"></i> 智能交通分析平台
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/">首页</a>
+                <a class="nav-link" href="/monitor">实时监控</a>
+                <a class="nav-link" href="/statistics">数据统计</a>
+                <a class="nav-link active" href="/events">事件告警</a>
+                <a class="nav-link" href="/settings">系统设置</a>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container mt-4">
+        <h2 class="mb-4"><i class="fas fa-exclamation-triangle"></i> 事件告警中心</h2>
+        
+        <!-- 过滤器 -->
+        <div class="mb-4">
+            <button class="filter-btn active" data-filter="all">全部</button>
+            <button class="filter-btn" data-filter="parking_violation">违章停车</button>
+            <button class="filter-btn" data-filter="reverse_driving">逆行</button>
+            <button class="filter-btn" data-filter="congestion">拥堵</button>
+            <button class="filter-btn" data-filter="abnormal_speed">异常速度</button>
+            <button class="filter-btn" data-filter="sudden_stop">急刹车</button>
+        </div>
+        
+        <!-- 事件列表 -->
+        <div id="eventsList">
+            <div class="text-center py-5">
+                <i class="fas fa-spinner fa-spin fa-2x"></i>
+                <p class="mt-3">加载中...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.0/socket.io.min.js"></script>
+    <script>
+        const socket = io();
+        let events = [];
+        let currentFilter = 'all';
+        
+        // 事件类型名称映射
+        const eventNames = {
+            'parking_violation': '违章停车',
+            'reverse_driving': '逆行',
+            'congestion': '拥堵',
+            'abnormal_speed': '异常速度',
+            'sudden_stop': '急刹车',
+            'accident': '事故'
+        };
+        
+        // 严重程度样式
+        const severityClasses = {
+            'low': '',
+            'medium': 'warning',
+            'high': 'danger',
+            'critical': 'critical'
+        };
+        
+        // 获取事件列表
+        function loadEvents() {
+            fetch('/api/events?limit=100')
+                .then(response => response.json())
+                .then(data => {
+                    events = data.events || [];
+                    renderEvents();
+                })
+                .catch(error => console.error('Error:', error));
+        }
+        
+        // 渲染事件列表
+        function renderEvents() {
+            const filteredEvents = currentFilter === 'all' 
+                ? events 
+                : events.filter(e => e.event_type === currentFilter);
+            
+            const container = document.getElementById('eventsList');
+            
+            if (filteredEvents.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-5">
+                        <i class="fas fa-check-circle fa-2x text-success"></i>
+                        <p class="mt-3">暂无事件记录</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = filteredEvents.map(event => `
+                <div class="event-card ${severityClasses[event.severity] || ''}">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h5>
+                                <i class="fas fa-${getEventIcon(event.event_type)}"></i>
+                                ${eventNames[event.event_type] || event.event_type}
+                            </h5>
+                            <p class="mb-1">${event.description}</p>
+                            <small class="text-muted">
+                                <i class="fas fa-clock"></i>
+                                ${new Date(event.start_time).toLocaleString()}
+                                ${event.duration ? ` | 持续 ${event.duration} 秒` : ''}
+                            </small>
+                        </div>
+                        <span class="badge bg-${getSeverityColor(event.severity)}">
+                            ${event.severity}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // 获取事件图标
+        function getEventIcon(type) {
+            const icons = {
+                'parking_violation': 'parking',
+                'reverse_driving': 'arrow-left',
+                'congestion': 'car-crash',
+                'abnormal_speed': 'tachometer-alt',
+                'sudden_stop': 'exclamation-triangle',
+                'accident': 'bomb'
+            };
+            return icons[type] || 'exclamation-circle';
+        }
+        
+        // 获取严重程度颜色
+        function getSeverityColor(severity) {
+            const colors = {
+                'low': 'success',
+                'medium': 'warning',
+                'high': 'danger',
+                'critical': 'dark'
+            };
+            return colors[severity] || 'secondary';
+        }
+        
+        // 过滤器点击事件
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                renderEvents();
+            });
+        });
+        
+        // Socket.IO实时事件
+        socket.on('traffic_event', (event) => {
+            events.unshift(event);
+            renderEvents();
+        });
+        
+        // 初始加载
+        loadEvents();
+        
+        // 定期刷新
+        setInterval(loadEvents, 10000);
+    </script>
+</body>
+</html>

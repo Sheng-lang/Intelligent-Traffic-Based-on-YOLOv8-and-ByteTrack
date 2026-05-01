@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员面板 - 智能交通分析系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --sidebar-width: 250px;
+        }
+        body {
+            background: #f5f7fa;
+        }
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+            color: white;
+            padding: 20px 0;
+            z-index: 1000;
+        }
+        .sidebar-brand {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 20px;
+        }
+        .sidebar-brand h4 {
+            margin: 0;
+            font-weight: bold;
+        }
+        .sidebar-menu {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .sidebar-menu li {
+            padding: 15px 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+        }
+        .sidebar-menu li:hover, .sidebar-menu li.active {
+            background: rgba(255,255,255,0.1);
+            border-left: 3px solid var(--primary-color);
+        }
+        .sidebar-menu li i {
+            margin-right: 10px;
+            width: 20px;
+        }
+        .main-content {
+            margin-left: var(--sidebar-width);
+            padding: 30px;
+        }
+        .top-bar {
+            background: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+        .stat-card h3 {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .stat-card .number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #333;
+        }
+        .user-table {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .user-table th {
+            background: #f8f9fa;
+            border-bottom: 2px solid #dee2e6;
+            padding: 15px;
+            font-weight: 600;
+        }
+        .user-table td {
+            padding: 15px;
+            vertical-align: middle;
+        }
+        .role-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .role-admin {
+            background: #dc3545;
+            color: white;
+        }
+        .role-user {
+            background: #28a745;
+            color: white;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <h4><i class="fas fa-road"></i> 智能交通系统</h4>
+            <small>管理员面板</small>
+        </div>
+        <ul class="sidebar-menu">
+            <li class="active" onclick="showTab('users')">
+                <i class="fas fa-users"></i> 用户管理
+            </li>
+            <li onclick="showTab('system')">
+                <i class="fas fa-cog"></i> 系统状态
+            </li>
+            <li onclick="location.href='{{ url_for('index') }}'">
+                <i class="fas fa-home"></i> 返回首页
+            </li>
+            <li onclick="location.href='{{ url_for('logout') }}'">
+                <i class="fas fa-sign-out-alt"></i> 退出登录
+            </li>
+        </ul>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <h4><i class="fas fa-user-shield"></i> 管理员面板</h4>
+            <div>
+                <span class="me-3">欢迎, <strong>{{ current_user.username }}</strong></span>
+                <span class="badge bg-danger">管理员</span>
+            </div>
+        </div>
+
+        <div id="usersTab">
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <h3><i class="fas fa-users"></i> 总用户数</h3>
+                        <div class="number" id="totalUsers">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <h3><i class="fas fa-user-shield"></i> 管理员</h3>
+                        <div class="number" id="adminCount">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <h3><i class="fas fa-user"></i> 普通用户</h3>
+                        <div class="number" id="userCount">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <h3><i class="fas fa-clock"></i> 在线用户</h3>
+                        <div class="number" id="onlineUsers">1</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="user-table">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5><i class="fas fa-users"></i> 用户列表</h5>
+                    <button class="btn btn-primary btn-sm" onclick="refreshUsers()">
+                        <i class="fas fa-refresh"></i> 刷新
+                    </button>
+                </div>
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>角色</th>
+                            <th>邮箱</th>
+                            <th>注册时间</th>
+                            <th>最后登录</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userList">
+                        <tr>
+                            <td colspan="7" class="text-center">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="systemTab" style="display:none;">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="stat-card">
+                        <h3><i class="fas fa-server"></i> 系统状态</h3>
+                        <div id="systemStatus">加载中...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/js/all.min.js"></script>
+    <script>
+        function showTab(tabName) {
+            document.querySelectorAll('.sidebar-menu li').forEach(li => li.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            
+            if (tabName === 'users') {
+                document.getElementById('usersTab').style.display = 'block';
+                document.getElementById('systemTab').style.display = 'none';
+                refreshUsers();
+            } else {
+                document.getElementById('usersTab').style.display = 'none';
+                document.getElementById('systemTab').style.display = 'block';
+            }
+        }
+
+        function refreshUsers() {
+            fetch('/api/admin/users')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.users) {
+                        document.getElementById('totalUsers').textContent = data.users.length;
+                        document.getElementById('adminCount').textContent = data.users.filter(u => u.role === 'admin').length;
+                        document.getElementById('userCount').textContent = data.users.filter(u => u.role === 'user').length;
+                        
+                        const tbody = document.getElementById('userList');
+                        tbody.innerHTML = data.users.map(user => `
+                            <tr>
+                                <td>${user.id}</td>
+                                <td><strong>${user.username}</strong></td>
+                                <td><span class="role-badge ${user.role === 'admin' ? 'role-admin' : 'role-user'}">${user.role === 'admin' ? '管理员' : '用户'}</span></td>
+                                <td>${user.email || '-'}</td>
+                                <td>${user.created_at || '-'}</td>
+                                <td>${user.last_login || '-'}</td>
+                                <td>
+                                    ${user.role !== 'admin' ? `
+                                    <button class="btn btn-danger btn-sm action-btn" onclick="deleteUser(${user.id})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                    ` : ''}
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                })
+                .catch(err => console.error(err));
+        }
+
+        function deleteUser(userId) {
+            if (confirm('确定要删除此用户吗?')) {
+                fetch('/api/admin/delete_user', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({user_id: userId})
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('用户已删除');
+                        refreshUsers();
+                    } else {
+                        alert('删除失败: ' + data.error);
+                    }
+                });
+            }
+        }
+
+        // 加载数据
+        refreshUsers();
+    </script>
+</body>
+</html>
